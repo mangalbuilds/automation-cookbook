@@ -10,7 +10,7 @@ Designed for developers, automation engineers, and independent builders who want
 
 | Workflow | Category | Description | Status |
 | :--- | :--- | :--- | :--- |
-| **Speed-to-Lead Engine** | `lead-routing` | Webhook intake, lead validation, deduplication, instant notifications, and CRM synchronization. | `Planned` |
+| [**Speed-to-Lead Engine**](./lead-routing/speed-to-lead-engine/) | `lead-routing` | Webhook intake, lead validation, deduplication, instant notifications, and CRM synchronization. | `Implemented` |
 | **WhatsApp Notifications** | `crm-integrations` | Zero-config WhatsApp alerts using [`n8n-nodes-whatsapp-callmebot`](https://www.npmjs.com/package/n8n-nodes-whatsapp-callmebot). | `Planned` |
 | **AI Job Hunter Copilot** | `ai-agents` | Automated job discovery, AI relevance scoring, deduplication, Google Sheets logging, and Telegram alerts. | `Planned` |
 | **Global Error Notifier** | `error-handling` | Workflow failure detection, structured error logging, and instant Telegram alerts. | `Planned` |
