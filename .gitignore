@@ -1,0 +1,32 @@
+# Environment & secrets
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+secrets/
+credentials/
+*secret*
+*credential*
+!SECURITY.md
+
+# n8n local data & backups
+.n8n/
+n8n-data/
+*.sqlite
+*.db
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+tmp/
+temp/
