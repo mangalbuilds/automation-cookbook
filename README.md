@@ -11,9 +11,23 @@ Designed for developers, automation engineers, and independent builders who want
 | Workflow | Category | Description | Status |
 | :--- | :--- | :--- | :--- |
 | [**Speed-to-Lead Engine**](./lead-routing/speed-to-lead-engine/) | `lead-routing` | Webhook intake, lead validation, deduplication, instant notifications, and CRM synchronization. | `Implemented` |
-| **WhatsApp Notifications** | `crm-integrations` | Zero-config WhatsApp alerts using [`n8n-nodes-whatsapp-callmebot`](https://www.npmjs.com/package/n8n-nodes-whatsapp-callmebot). | `Planned` |
-| **AI Job Hunter Copilot** | `ai-agents` | Automated job discovery, AI relevance scoring, deduplication, Google Sheets logging, and Telegram alerts. | `Planned` |
-| **Global Error Notifier** | `error-handling` | Workflow failure detection, structured error logging, and instant Telegram alerts. | `Planned` |
+| [**WhatsApp Notification**](./crm-integrations/whatsapp-notification/) | `crm-integrations` | Instant WhatsApp alerts using [`n8n-nodes-whatsapp-callmebot`](https://www.npmjs.com/package/n8n-nodes-whatsapp-callmebot). | `Implemented` |
+| [**Autonomous Job Hunter**](./ai-agents/autonomous-job-hunter/) | `ai-agents` | Automated job discovery, filtering, and Google Sheets / Trello tracking. | `Implemented` |
+| [**Validation & Deduplication**](./webhook-processing/validation-and-deduplication/) | `webhook-processing` | Webhook payload validation and notification routing. | `Implemented` |
+| **Global Error Notifier** | `error-handling` | Workflow failure detection, structured error logging, and instant Telegram alerts. | `Planned (Missing)` |
+| **Data Cleaning & Normalization** | `data-processing` | Reusable ETL, deduplication, and field normalization patterns. | `Planned (Missing)` |
+| **Automated Daily Business Report** | `scheduled-tasks` | Scheduled daily metrics aggregation and digest delivery. | `Planned (Missing)` |
+
+## Community Node Examples
+
+Practical example workflows for our published open-source npm packages:
+
+| Package | Example | npm |
+| :--- | :--- | :--- |
+| `n8n-nodes-whatsapp-callmebot` | [WhatsApp CallMeBot Example](./community-node-examples/whatsapp-callmebot/) | [npm](https://www.npmjs.com/package/n8n-nodes-whatsapp-callmebot) |
+| `n8n-nodes-ashby` | [Ashby ATS Example](./community-node-examples/ashby/) | [npm](https://www.npmjs.com/package/n8n-nodes-ashby) |
+| `n8n-nodes-shiprocket` | [Shiprocket Example](./community-node-examples/shiprocket/) | [npm](https://www.npmjs.com/package/n8n-nodes-shiprocket) |
+| `n8n-nodes-razorpayx` | [RazorpayX Example](./community-node-examples/razorpayx/) | [npm](https://www.npmjs.com/package/n8n-nodes-razorpayx) |
 
 ---
 

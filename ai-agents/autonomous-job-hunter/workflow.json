@@ -1,0 +1,616 @@
+{
+  "name": "Autonomous Job Hunter",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "trigger-6h",
+      "name": "Every 6 Hours Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        120,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://remotive.com/api/remote-jobs?category=product&limit=12",
+        "options": {}
+      },
+      "id": "fetch-remotive",
+      "name": "Fetch Remotive Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://remoteok.com/api?tag=internship",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-remoteok",
+      "name": "Fetch RemoteOK Internships",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://jobicy.com/api/v2/remote-jobs?count=15&tag=product",
+        "options": {}
+      },
+      "id": "fetch-jobicy",
+      "name": "Fetch Jobicy Entry Level",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "={{ $env.SERPER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"(site:jobs.ashbyhq.com OR site:boards.greenhouse.io OR site:jobs.lever.co) (\\\"Associate Product Manager\\\" OR \\\"APM Intern\\\" OR \\\"Product Intern\\\" OR \\\"Growth Intern\\\" OR \\\"Solutions Engineer Intern\\\" OR \\\"GTM Engineer\\\" OR \\\"Growth Engineer\\\" OR \\\"Automation Consultant\\\") (\\\"Remote\\\" OR \\\"India\\\")\",\n  \"num\": 10\n}",
+        "options": {}
+      },
+      "id": "serper-ats",
+      "name": "Google X-Ray: Ashby & Greenhouse ATS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "={{ $env.SERPER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"(site:wellfound.com/jobs OR site:linkedin.com/jobs/view) (\\\"Associate Product Manager\\\" OR \\\"Product Management Intern\\\" OR \\\"APM\\\" OR \\\"GTM Intern\\\" OR \\\"Growth Intern\\\" OR \\\"Founder's Office\\\" OR \\\"GTM Engineer\\\" OR \\\"Growth Engineer\\\" OR \\\"Product Marketing Associate\\\") (\\\"India\\\" OR \\\"Remote\\\")\",\n  \"num\": 10\n}",
+        "options": {}
+      },
+      "id": "serper-wellfound-linkedin",
+      "name": "Google X-Ray: Wellfound & LinkedIn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Consolidate and standardize jobs from all 5 incoming sources (Feeds + Google Serper)\nlet allJobs = [];\nconst seenUrls = new Set();\n\nfor (const item of $input.all()) {\n  const data = item.json;\n\n  // Case A: Serper Google Search Results (organic array)\n  if (data.organic && Array.isArray(data.organic)) {\n    for (const res of data.organic) {\n      if (!res.link || seenUrls.has(res.link)) continue;\n      seenUrls.add(res.link);\n\n      let cleanTitle = res.title || 'Product / GTM Opportunity';\n      let company = 'Tech Startup';\n      if (cleanTitle.includes(' at ')) {\n        const parts = cleanTitle.split(' at ');\n        cleanTitle = parts[0];\n        company = parts[1].split('\u2022')[0].split('|')[0].trim();\n      } else if (cleanTitle.includes(' - ')) {\n        const parts = cleanTitle.split(' - ');\n        cleanTitle = parts[0];\n        company = parts[1].split('@')[0].split('|')[0].trim();\n      }\n\n      allJobs.push({\n        json: {\n          title: cleanTitle.trim(),\n          company_name: company.trim(),\n          candidate_required_location: 'Remote / India',\n          url: res.link,\n          description: (res.snippet || '').slice(0, 1200)\n        }\n      });\n    }\n  }\n\n  // Case B: Standard Job API Feeds (Remotive, RemoteOK, Jobicy)\n  let feedItems = [];\n  if (Array.isArray(data)) {\n    feedItems = data;\n  } else if (data.jobs && Array.isArray(data.jobs)) {\n    feedItems = data.jobs;\n  }\n\n  for (const job of feedItems) {\n    if (!job || typeof job !== 'object') continue;\n    if (job.legal) continue;\n\n    const jobUrl = job.url || job.apply_url || job.link || '';\n    if (!jobUrl || seenUrls.has(jobUrl)) continue;\n    seenUrls.add(jobUrl);\n\n    const title = job.title || job.position || job.jobTitle || '';\n    if (!title) continue;\n\n    const company = job.company_name || job.company || job.companyName || 'Tech Startup';\n    const location = job.candidate_required_location || job.location || job.jobGeo || 'Remote (Worldwide / India)';\n    const desc = (job.description || job.job_description || job.jobDescription || '').replace(/<[^>]*>?/gm, '').slice(0, 1500);\n\n    allJobs.push({\n      json: {\n        title: title.trim(),\n        company_name: company.trim(),\n        candidate_required_location: location.trim(),\n        url: jobUrl,\n        description: desc\n      }\n    });\n  }\n}\n\n// Return clean candidate jobs (up to 30 per run)\nreturn allJobs.slice(0, 30);"
+      },
+      "id": "split-normalize",
+      "name": "Normalize & Deduplicate Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={{YOUR_GEMINI_API_KEY}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "contents",
+              "value": "={{ [{ parts: [{ text: `You are an elite Career Matcher & GTM Filter for Mangal Soren (MBA in Business Economics, Builder & GTM Automation Specialist).\\n\\nYOUR OBJECTIVE: Filter incoming jobs with 100% precision for Entry-Level, APM, Intern, and 0-2 Yrs Roles.\\n\\nREJECT IMMEDIATELY (Respond ONLY with the single word 'SKIP' and NOTHING else) if ANY of these are true:\\n1. SENIORITY MISMATCH: Explicitly requires 3+ years experience (Senior, Staff, Lead, Principal, VP, Director, Head of). Mangal targets Entry-Level, APM, Junior PM, Intern (0-2 years).\\n2. LOW-VALUE / JUNK: Unpaid internships, campus ambassador, commission-only, door-to-door, network marketing, field sales.\\n3. IN-PERSON NON-ELIGIBLE: Explicitly mandates physical in-office presence in US/Europe (e.g. 'Must work from London office 4 days/week'). Only accept Worldwide Remote, India Remote, or Global Remote.\\n4. UNRELATED DOMAIN: Pure clinical healthcare, heavy civil engineering, industrial manufacturing.\\n\\nACCEPTABLE ROLES (Pass & Generate Pitch):\\n- Role 01: Product Management (Associate Product Manager, APM Intern, Product Management Intern, Junior PM, Founder Office Product)\\n- Role 02: SaaS Tech Growth & GTM (GTM Intern, Growth Intern, Growth Marketing Intern, Product Growth Associate)\\n- Role 03: Strategy & Operations / Business Data (Business Analyst Intern, StratOps Associate, Data Analyst Intern, Finance Ops)\\n- Role 04: Solutions Engineering & Technical Implementation (Solutions Engineer Intern, Technical Implementation Analyst, Integration Analyst, Product Ops Specialist)\\n- Role 05: GTM Automation Ecosystem (GTM Engineer, Growth Engineer, Solutions Engineer, Outbound Engineer, RevOps Engineer, Clay Specialist, AI SDR Specialist, Sales Automation Engineer, Deliverability Specialist, Product Marketing Associate, AI Growth Manager) \u2014 Target companies: n8n.io, Clay, Apollo.io, Instantly.ai, Smartlead.ai, Lemlist, Make.com, HeyReach, Expandi, Trigify\\n\\nIF ACCEPTABLE:\\nGenerate a crisp, tailored 3-bullet pitch for Mangal highlighting:\\n- Hook & Problem Empathy: Understanding startup ICP & business mechanics (DBE Economics background).\\n- Technical Execution: Hands-on GTM engineering (n8n, Webhooks, REST APIs, Google Apps Script, sub-3s automation engines).\\n- Builder Ownership: 0-to-1 execution speed and willingness to own ops bottlenecks.\\n\\nJob Title: ${$json.title || ''}\\nCompany: ${$json.company_name || ''}\\nLocation: ${$json.candidate_required_location || ''}\\nDescription: ${($json.description || '').slice(0, 1200)}` }] }] }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 4000
+            }
+          }
+        }
+      },
+      "id": "gemini-ai-filter",
+      "name": "Gemini AI Entry-Level Filter & Pitch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "filter-skip",
+              "leftValue": "={{ $json.candidates[0].content.parts[0].text.trim() }}",
+              "rightValue": "SKIP",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ]
+        }
+      },
+      "id": "filter-irrelevant",
+      "name": "Filter Out Irrelevant Jobs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.trello.com/1/cards",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "73bfc4ead3175d738d3c8ab2c03220b9"
+            },
+            {
+              "name": "token",
+              "value": "ATTA74216f20b381751121626a88b9e3c90380757e0519f9c2041941e3c4a5ac2deeA105CDA6"
+            },
+            {
+              "name": "idList",
+              "value": "6abf8f97c6f582d3e90ba923"
+            },
+            {
+              "name": "name",
+              "value": "=\ud83d\udd25 {{ $(\"Normalize & Deduplicate Jobs\").item.json.title }} - {{ $(\"Normalize & Deduplicate Jobs\").item.json.company_name }}"
+            },
+            {
+              "name": "desc",
+              "value": "=\ud83d\udccc **Job URL:** {{ $(\"Normalize & Deduplicate Jobs\").item.json.url }}\\n\ud83d\udccd **Location:** {{ $(\"Normalize & Deduplicate Jobs\").item.json.candidate_required_location }}\\n\ud83c\udf93 **Profile Fit:** 0-2 Yrs Entry-Level / APM / Intern Verified\\n\\n\ud83e\udd16 **Gemini AI Customized Pitch:**\\n{{ $json.candidates[0].content.parts[0].text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "create-trello-card",
+      "name": "Create Trello Card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "{{YOUR_GOOGLE_APPS_SCRIPT_WEBHOOK_URL}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "dateAdded",
+              "value": "={{ $now.format(\"yyyy-MM-dd HH:mm\") }}"
+            },
+            {
+              "name": "company",
+              "value": "={{ $(\"Normalize & Deduplicate Jobs\").item.json.company_name }}"
+            },
+            {
+              "name": "jobTitle",
+              "value": "={{ $(\"Normalize & Deduplicate Jobs\").item.json.title }}"
+            },
+            {
+              "name": "location",
+              "value": "={{ $(\"Normalize & Deduplicate Jobs\").item.json.candidate_required_location }}"
+            },
+            {
+              "name": "jobUrl",
+              "value": "={{ $(\"Normalize & Deduplicate Jobs\").item.json.url }}"
+            },
+            {
+              "name": "status",
+              "value": "Wishlist"
+            },
+            {
+              "name": "aiPitch",
+              "value": "={{ $json.candidates[0].content.parts[0].text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "push-google-sheets",
+      "name": "Push to Google Sheets Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "={{ $env.SERPER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"(site:jobs.ashbyhq.com/n8n OR site:jobs.ashbyhq.com/clay OR site:app.ashbyhq.com/lemlist OR site:instantly.ai OR site:smartlead.ai OR site:make.com) (\\\"Growth\\\" OR \\\"GTM\\\" OR \\\"Solutions\\\" OR \\\"Automation\\\" OR \\\"Marketing\\\" OR \\\"Engineer\\\")\",\n  \"num\": 10\n}",
+        "options": {}
+      },
+      "id": "serper-gtm-ecosystem",
+      "name": "Google X-Ray: GTM Ecosystem (n8n, Clay, Instantly, Smartlead, Lemlist)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "={{ $env.SERPER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"(site:jobs.ashbyhq.com OR site:boards.greenhouse.io OR site:jobs.lever.co OR site:wellfound.com/jobs) (\\\"GTM Engineer\\\" OR \\\"Clay specialist\\\" OR \\\"n8n automation\\\" OR \\\"Outbound Engineer\\\" OR \\\"RevOps Engineer\\\" OR \\\"AI SDR\\\" OR \\\"Sales Automation Engineer\\\" OR \\\"Deliverability Specialist\\\" OR \\\"Product Marketing Associate\\\") (\\\"Remote\\\" OR \\\"India\\\")\",\n  \"num\": 10\n}",
+        "options": {}
+      },
+      "id": "serper-gtm-broad",
+      "name": "Google X-Ray: Broad GTM Automation (Clay, n8n, RevOps, AI SDR)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Schedule Trigger\nRuns autonomously every 6 hours to fetch fresh career openings before they hit crowded public boards.",
+        "height": 180,
+        "width": 200,
+        "color": 6
+      },
+      "id": "d1663961-1cdc-45a1-af59-028207cca4d0",
+      "name": "Sticky Note - Trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Multi-Feed Ingestion Layer\nSimultaneously queries 7 diverse job sources:\n- Remotive, RemoteOK, Jobicy APIs\n- Google X-Ray for direct ATS (Ashby & Greenhouse)\n- Google X-Ray for GTM & Automation roles (n8n, Clay, AI SDR)",
+        "height": 820,
+        "width": 240,
+        "color": 4
+      },
+      "id": "806c6d93-67b2-45ec-ad75-4d6104d43066",
+      "name": "Sticky Note - Ingestion",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Normalization & Deduplication\nNormalizes job titles, companies, locations, and descriptions into a unified schema and removes duplicate postings.",
+        "height": 220,
+        "width": 180,
+        "color": 5
+      },
+      "id": "db781c45-ab2b-4526-9dec-64c5d7abe5df",
+      "name": "Sticky Note - Normalizer",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. AI Evaluation (Gemini 1.5 Flash)\nEvaluates the job description against strict criteria:\n- Verifies entry-level / junior eligibility\n- Detects hidden experience requirements\n- Generates a bespoke 3-sentence application pitch",
+        "height": 300,
+        "width": 200,
+        "color": 7
+      },
+      "id": "3895aca9-187b-453e-9f22-04cb6eef4aeb",
+      "name": "Sticky Note - AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Dual Dispatch: Trello & Google Sheets\nQualified high-match roles are dispatched to:\n1. Trello: Creates a visual card in the review pipeline.\n2. Google Sheets: Appends row for structured long-term tracking.",
+        "height": 380,
+        "width": 220,
+        "color": 2
+      },
+      "id": "c3dab97f-d655-459c-b9ed-247b6446c740",
+      "name": "Sticky Note - Dispatch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Remotive Jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch RemoteOK Internships",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Jobicy Entry Level",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google X-Ray: Ashby & Greenhouse ATS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google X-Ray: Wellfound & LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Remotive Jobs": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch RemoteOK Internships": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Jobicy Entry Level": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google X-Ray: Ashby & Greenhouse ATS": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google X-Ray: Wellfound & LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate Jobs": {
+      "main": [
+        [
+          {
+            "node": "Gemini AI Entry-Level Filter & Pitch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini AI Entry-Level Filter & Pitch": {
+      "main": [
+        [
+          {
+            "node": "Filter Out Irrelevant Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Out Irrelevant Jobs": {
+      "main": [
+        [
+          {
+            "node": "Create Trello Card",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Push to Google Sheets Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "serper-gtm-ecosystem": {
+      "main": [
+        [
+          {
+            "node": "split-normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "serper-gtm-broad": {
+      "main": [
+        [
+          {
+            "node": "split-normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": true
+}

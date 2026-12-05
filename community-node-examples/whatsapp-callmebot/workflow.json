@@ -1,0 +1,73 @@
+{
+  "name": "WhatsApp CallMeBot Example",
+  "nodes": [
+    {
+      "id": "sticky-guide",
+      "name": "Sticky Note - CallMeBot Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -280,
+        -160
+      ],
+      "parameters": {
+        "color": 4,
+        "width": 460,
+        "height": 260,
+        "content": "### \ud83d\udcf1 WhatsApp Speed-to-Lead Alert Node\n**Node Package:** `n8n-nodes-whatsapp-callmebot` (Verified on npm with 1,400+ downloads)\n\n**Setup Instructions:**\n1. Add CallMeBot on WhatsApp: **`+34 644 51 95 23`**\n2. Send message: `I allow callmebot to send me messages`\n3. Copy the API key received from the bot and save it in n8n Credentials."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "trigger-webhook",
+      "name": "Incoming Form Submission",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -240,
+        180
+      ],
+      "parameters": {
+        "path": "new-lead-alert",
+        "options": {},
+        "httpMethod": "POST"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "callmebot-node",
+      "name": "WhatsApp CallMeBot",
+      "type": "n8n-nodes-whatsapp-callmebot.callMeBot",
+      "position": [
+        60,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "text": "={{ '\ud83d\udea8 *New Inbound Lead Received!*\\n\\n\ud83d\udc64 Name: ' + ($json.body.name || 'John Doe') + '\\n\ud83c\udfe2 Company: ' + ($json.body.company || 'Acme Corp') + '\\n\ud83d\udcde Phone: ' + ($json.body.phone || '+1 555-0192') + '\\n\ud83d\udcac Request: ' + ($json.body.message || 'Needs speed-to-lead automation setup') + '\\n\\n\u26a1 *Action:* Tap reply to call client within 15 seconds!' }}"
+      },
+      "credentials": {
+        "callMeBotApi": {
+          "id": "CONFIGURE_IN_N8N",
+          "name": "CallMeBot account"
+        }
+      },
+      "typeVersion": 1
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Incoming Form Submission": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp CallMeBot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

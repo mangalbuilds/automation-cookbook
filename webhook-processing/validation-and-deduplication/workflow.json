@@ -1,0 +1,267 @@
+{
+  "name": "Webhook Validation and Deduplication",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agentplace-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cd58697b-d907-46af-a34a-b4e2f8aa60e3",
+      "name": "Agentplace Webhook Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        48
+      ],
+      "webhookId": "agentplace-intake"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deduplication & Idempotency Check\nconst staticData = $getWorkflowStaticData(\"global\");\nstaticData.processedKeys = staticData.processedKeys || [];\n\nconst inputData = $input.first().json;\nconst headers = inputData.headers || {};\nconst payload = inputData.body || inputData;\n\n// Primary fingerprint: header key > request_id > email\nconst headerKey = headers[\"idempotency-key\"] || headers[\"x-idempotency-key\"] || headers[\"x-request-id\"];\nconst cleanEmail = String(payload.email || \"\").toLowerCase().trim();\n\nlet fingerprint = \"\";\nif (headerKey) {\n  fingerprint = String(headerKey).trim().toLowerCase();\n} else if (payload.request_id) {\n  fingerprint = String(payload.request_id).trim().toLowerCase();\n} else {\n  fingerprint = cleanEmail;\n}\n\nconst isDuplicate = staticData.processedKeys.includes(fingerprint);\n\nif (!isDuplicate && fingerprint) {\n  staticData.processedKeys.push(fingerprint);\n  if (staticData.processedKeys.length > 1000) {\n    staticData.processedKeys.shift();\n  }\n}\n\nconst assignedId = payload.request_id || headerKey || (\"REQ_\" + Date.now());\n\nreturn [{\n  json: {\n    ...payload,\n    request_id: assignedId,\n    is_duplicate: isDuplicate,\n    processed_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "0fdd0440-fd17-4ceb-aab4-aad6442944bd",
+      "name": "Deduplication & Idempotency Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "id": "is-duplicate-condition",
+              "leftValue": "={{ $json.is_duplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "67a17179-e98d-4cc0-8eff-0fba8e0017b7",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"ignored\",\n  \"reason\": \"duplicate_request_id\",\n  \"request_id\": \"{{ $json.request_id }}\",\n  \"message\": \"Idempotent response: request already recorded successfully.\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a7649577-118f-4b75-84a5-ab4eb312b03b",
+      "name": "Acknowledge Duplicate (HTTP 200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        576,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"request_id\": \"{{ $json.request_id }}\",\n  \"message\": \"Request verified, logged to Sheet and alert dispatched.\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "f4b716be-1a3a-47f3-955b-8e558f960c38",
+      "name": "Acknowledge Success (HTTP 200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        576,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "CONFIGURE_IN_N8N",
+        "text": "=\u26a1 *NEW AGENTPLACE SERVICE REQUEST*\n\n\ud83d\udd11 *Request ID:* `{{ $json.request_id }}`\n\ud83d\udc64 *Client:* {{ $json.fullName || $json.name || 'Anonymous' }}\n\ud83d\udce7 *Email:* {{ $json.email || 'N/A' }}\n\ud83d\udee0\ufe0f *Service:* {{ $json.service_type || 'General Service' }}\n\n\ud83d\udcdd *Notes:* {{ $json.description || 'No extra notes' }}\n\u23f0 *Time:* {{ $json.processed_at }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "9f94bb84-9019-48f1-9fd8-11e8dda75526",
+      "name": "Instant Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        576,
+        368
+      ],
+      "webhookId": "0da34659-02f4-4f13-a3bf-990efaf6f3b5",
+      "credentials": {
+        "telegramApi": {
+          "id": "CONFIGURE_IN_N8N",
+          "name": "Telegram account 5"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "prlUj3P3ViUaD1kF",
+          "mode": "list",
+          "cachedResultName": "Agentplace Service Requests",
+          "cachedResultUrl": "/projects/BJmdVZjg0AoWgt5E/datatables/prlUj3P3ViUaD1kF"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.fullName }}",
+            "request_id": "={{ $json.request_id }}",
+            "email": "={{ $json.email }}",
+            "company": "={{ $json.company }}",
+            "service": "={{ $json.service }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "service",
+              "displayName": "service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        576,
+        -48
+      ],
+      "id": "a37f8da7-ab80-4ed4-a9a7-398eed2f19d1",
+      "name": "Insert row"
+    }
+  ],
+  "connections": {
+    "Agentplace Webhook Inbound": {
+      "main": [
+        [
+          {
+            "node": "Deduplication & Idempotency Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplication & Idempotency Check": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Duplicate (HTTP 200)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Acknowledge Success (HTTP 200)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Instant Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

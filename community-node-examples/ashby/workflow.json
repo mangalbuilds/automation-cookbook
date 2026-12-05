@@ -1,0 +1,40 @@
+{
+  "name": "Ashby Public Job Postings Fetch",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "resource": "jobPosting",
+        "operation": "getJobPostings",
+        "returnAll": false,
+        "limit": 20,
+        "filters": {
+          "listedOnly": true
+        }
+      },
+      "id": "ashby-node",
+      "name": "Ashby",
+      "type": "n8n-nodes-ashby.ashby",
+      "typeVersion": 1,
+      "position": [480, 300],
+      "credentials": {
+        "ashbyApi": {
+          "id": "CONFIGURE_IN_N8N",
+          "name": "Ashby API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Ashby", "type": "main", "index": 0 }]]
+    }
+  }
+}
